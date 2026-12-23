@@ -16,6 +16,9 @@ The plugins create `addons/amxmodx/configs/slot32.ini` on the first start. It ap
 | --- | --- | --- |
 | `console_ad` | `1` | A line with a link to the project in the console of the players, `0` to turn it off |
 | `console_ad_interval` | `5` | Minutes between these lines, at least 1 |
+| `chat_tag` | empty | One tag in the chat for all plugins, up to 31 bytes. The brackets are added by the plugins. Empty: every plugin has the tag from its own cvar, for example `rs_tag`. If it is set, these cvars are not used |
+
+An existing file is never changed. To get a setting added by a newer version, add its line by hand or delete the file.
 
 ## For developers
 
