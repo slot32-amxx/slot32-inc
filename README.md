@@ -1,0 +1,55 @@
+# slot32-inc
+
+[![Download](https://img.shields.io/github/v/release/slot32-amxx/slot32-inc?label=download&color=ffb000)](https://github.com/slot32-amxx/slot32-inc/releases/latest)
+[![AMX Mod X](https://img.shields.io/badge/AMX%20Mod%20X-1.9%20%7C%201.10-555)](#for-developers)
+[![Build](https://github.com/slot32-amxx/slot32-inc/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/slot32-amxx/slot32-inc/actions/workflows/build.yml)
+
+Include file with the code that all [Slot32](https://slot32-amxx.github.io) plugins share. It is compiled into every plugin.
+
+**Server owners do not need it.** Download the plugins from the [website](https://slot32-amxx.github.io), they already contain everything.
+
+## Shared settings
+
+The plugins create `addons/amxmodx/configs/slot32.ini` on the first start. It applies to all Slot32 plugins on the server, changes take effect after a map change:
+
+| Setting | Default | Description |
+| --- | --- | --- |
+| `console_ad` | `1` | A line with a link to the project in the console of the players, `0` to turn it off |
+| `console_ad_interval` | `5` | Minutes between these lines, at least 1 |
+
+## For developers
+
+Needs AMX Mod X 1.9 or newer, no modules. Every function is described in [slot32.inc](addons/amxmodx/scripting/include/slot32.inc).
+
+| Function | Description |
+| --- | --- |
+| `s32_create_tag_cvar` | Creates the cvar with the tag before the chat messages |
+| `s32_print` | Prints a chat message in the common style, in the language of each player |
+| `s32_start_ad` | Starts the console line. All plugins on the server share one |
+
+```pawn
+#include <amxmodx>
+#include <slot32>
+
+#if S32_VERSION < 10000
+	#error This plugin needs slot32.inc 1.0.0 or newer
+#endif
+
+public plugin_init()
+{
+	register_plugin("MyPlugin", "1.0.0", "belomaxorka");
+	s32_create_tag_cvar("mp_tag", "MyPlugin");
+	AutoExecConfig(true, "myplugin");
+	s32_start_ad();
+}
+```
+
+A function is added only when two plugins need it. Published names never change.
+
+## Building
+
+Tests and releases are automated, see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+[MIT](LICENSE), Copyright (c) 2026 Roman Kelesidis ([belomaxorka](https://github.com/belomaxorka))
