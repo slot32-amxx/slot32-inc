@@ -23,9 +23,11 @@ Needs AMX Mod X 1.9 or newer, no modules. Every function is described in [slot32
 
 | Function | Description |
 | --- | --- |
-| `s32_create_tag_cvar` | Creates the cvar with the tag before the chat messages |
+| `s32_init` | Call once in `plugin_init`. Creates the cvar with the tag and starts the shared console line |
 | `s32_print` | Prints a chat message in the common style, in the language of each player |
-| `s32_start_ad` | Starts the console line. All plugins on the server share one |
+| `S32_VERSION` | Version of the file, `10203` is 1.2.3 |
+
+Everything else in the file is internal.
 
 ```pawn
 #include <amxmodx>
@@ -38,13 +40,12 @@ Needs AMX Mod X 1.9 or newer, no modules. Every function is described in [slot32
 public plugin_init()
 {
 	register_plugin("MyPlugin", "1.0.0", "belomaxorka");
-	s32_create_tag_cvar("mp_tag", "MyPlugin");
+	s32_init("mp_tag", "MyPlugin");
 	AutoExecConfig(true, "myplugin");
-	s32_start_ad();
 }
 ```
 
-A function is added only when two plugins need it. Published names never change.
+A function is added only when two plugins need it. What a plugin could use in one version works the same way in all later ones, `tests/api_1_0.sma` watches over that.
 
 ## Building
 

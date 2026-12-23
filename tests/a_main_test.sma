@@ -23,6 +23,9 @@ public plugin_init()
 
 	TestSettings();
 	TestTag();
+	remove_task();
+	Check(bool:task_exists(S32_AD_TASK), "remove_task() of a plugin does not stop the ad");
+	remove_task(S32_AD_TASK);
 
 	set_task(1.0, "TestPrint");
 	set_task(9.0, "PauseFirstAd");
@@ -59,8 +62,8 @@ TestSettings()
 
 TestTag()
 {
-	new szTag[S32_TAG_SIZE];
-	s32_create_tag_cvar("s32test_tag", "Default Tag");
+	new szTag[32];
+	s32_init("s32test_tag", "Default Tag");
 	get_cvar_string("s32test_tag", szTag, charsmax(szTag));
 	Check(equal(szTag, "Default Tag") && equal(g_szS32Tag, "Default Tag"), "the tag cvar has the default value");
 

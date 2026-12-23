@@ -5,6 +5,8 @@
 // nothing has to be installed on the server for it.
 //
 // Requires AMX Mod X 1.9 or newer.
+//
+// For plugins: S32_VERSION, s32_init(), s32_print(). Everything else is internal and may change.
 
 #if defined _slot32_included
 	#endinput
@@ -24,21 +26,23 @@
  */
 #define S32_VERSION 10000
 
-/** Size of the message tag, with the terminating zero. */
-#define S32_TAG_SIZE 32
-
-stock g_szS32Tag[S32_TAG_SIZE];
+stock g_szS32Tag[32];
 
 /**
- * Creates the cvar with the tag that s32_print() puts before the messages.
- * Call it in plugin_init(), before AutoExecConfig().
+ * Prepares everything the plugins of the line have in common. Call it once in plugin_init(), before AutoExecConfig():
  *
- * @param szCvar        Name of the cvar, "<prefix>_tag"
- * @param szDefault     Default tag, usually the name of the plugin
+ * - creates the cvar with the tag that s32_print() puts before the messages;
+ * - starts the console message with a link to the project, one for all plugins on the server.
+ *
+ * What is added to it later works in every plugin without changes in its source.
+ *
+ * @param szTagCvar     Name of the tag cvar, "<prefix>_tag"
+ * @param szTag         Default tag, usually the name of the plugin, up to 31 bytes
  */
-stock s32_create_tag_cvar(const szCvar[], const szDefault[])
+stock s32_init(const szTagCvar[], const szTag[])
 {
-	bind_pcvar_string(create_cvar(szCvar, szDefault, _, "Tag before the messages, without the brackets, empty for no tag"), g_szS32Tag, charsmax(g_szS32Tag));
+	bind_pcvar_string(create_cvar(szTagCvar, szTag, _, "Tag before the messages, without the brackets, empty for no tag"), g_szS32Tag, charsmax(g_szS32Tag));
+	s32_start_ad();
 }
 
 /**
@@ -81,6 +85,8 @@ stock s32_print(const id, const szFormat[], any:...)
 
 #define S32_AD_TEXT "[Slot32] Plugins for Counter-Strike 1.6 servers: https://slot32-amxx.github.io"
 #define S32_AD_LOCALINFO "_s32_ad_time"
+// Not 0, or remove_task() in a plugin would stop the message
+#define S32_AD_TASK 320001
 
 // Tests make the minute shorter
 #if !defined S32_AD_MINUTE
@@ -91,11 +97,7 @@ stock bool:g_bS32SettingsRead;
 stock bool:g_bS32Ad = true;
 stock Float:g_flS32AdInterval = 5.0;
 
-/**
- * Starts the console message with a link to the project. Call it once in plugin_init().
- * All plugins of the line on a server share one message, whichever timer fires first prints it.
- * Server owners change it in configs/slot32.ini.
- */
+// Whichever timer fires first prints the message, the other plugins see that and wait
 stock s32_start_ad()
 {
 	// The game time starts from zero on every map
@@ -104,7 +106,7 @@ stock s32_start_ad()
 
 	if (g_bS32Ad)
 	{
-		set_task(g_flS32AdInterval, "s32_ad_task", .flags = "b");
+		set_task(g_flS32AdInterval, "s32_ad_task", S32_AD_TASK, .flags = "b");
 	}
 }
 

@@ -10,7 +10,7 @@
 public plugin_init()
 {
 	register_plugin("Ad Test A", "1.0.0", "belomaxorka");
-	s32_start_ad();
+	s32_init("ada_tag", "Ad Test");
 }
 
 OnAd()
