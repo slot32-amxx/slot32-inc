@@ -29,7 +29,8 @@ public plugin_init()
 
 	set_task(1.0, "TestPrint");
 	set_task(9.0, "PauseFirstAd");
-	set_task(18.0, "TestAd");
+	set_task(15.0, "PauseSecondAd");
+	set_task(22.0, "TestAd");
 }
 
 TestSettings()
@@ -53,7 +54,8 @@ TestSettings()
 	ReadSettings("console_ad_interval = 0");
 	Check(g_flS32AdInterval == S32_AD_MINUTE, "the interval is at least a minute");
 
-	ReadSettings("console_ad_interval = 1");
+	// The other plugins read this file, one of them is built with version 1.0.0
+	ReadSettings("console_ad_interval = 1^nchat_tag = My Server");
 
 	new szLine[64];
 	read_file(g_szSettings, 0, szLine, charsmax(szLine));
@@ -69,6 +71,30 @@ TestTag()
 
 	set_cvar_string("s32test_tag", "Other");
 	Check(bool:equal(g_szS32Tag, "Other"), "a new value of the tag is used at once");
+	Check(IsTag("My Server"), "the shared tag is used instead of the tag of the plugin");
+
+	ReadSettings("console_ad_interval = 1^nchat_tag =");
+	Check(IsTag("Other"), "an empty shared tag leaves the tag of the plugin");
+
+	ReadSettings("console_ad_interval = 1");
+	Check(IsTag("Other"), "a file without the shared tag leaves the tag of the plugin");
+
+	ReadSettings("chat_tag = Мой сервер = 1");
+	Check(IsTag("Мой сервер = 1"), "the shared tag may have other letters and the sign =");
+
+	ReadSettings("chat_tag = 1234567890123456789012345678901234567890");
+	Check(IsTag("1234567890123456789012345678901"), "a long shared tag is cut");
+
+	set_cvar_string("s32test_tag", "");
+	ReadSettings("console_ad_interval = 1^nchat_tag = My Server");
+	Check(IsTag("My Server"), "the shared tag is used when the plugin has none");
+}
+
+bool:IsTag(const szExpected[])
+{
+	new szTag[32];
+	s32_get_tag(szTag, charsmax(szTag));
+	return bool:equal(szTag, szExpected);
 }
 
 // Bots do not get messages, so this only shows that nothing breaks. The look is checked in the game
@@ -82,7 +108,7 @@ public TestPrint()
 	s32_print(0, "To everyone: %d%%", 100);
 	s32_print(id, "To one player");
 	s32_print(MAX_PLAYERS, "To an empty slot");
-	set_cvar_string("s32test_tag", "");
+	g_szS32SharedTag[0] = EOS;
 	s32_print(0, "Without a tag");
 	Check(bool:is_user_connected(id), "printing to everyone, a bot and an empty slot");
 }
@@ -92,10 +118,15 @@ public PauseFirstAd()
 	pause("ac", "ad_a.amxx");
 }
 
+public PauseSecondAd()
+{
+	pause("ac", "ad_b.amxx");
+}
+
 public TestAd()
 {
 	new szLine[32], szPlugin[4], szTime[16];
-	new iFirst, iSecond;
+	new iFirst, iSecond, iOld;
 	new bool:bOrder = true, bool:bSingle = true;
 	new Float:flTime, Float:flLast = -100.0;
 
@@ -118,16 +149,22 @@ public TestAd()
 		if (szPlugin[0] == 'a')
 		{
 			iFirst++;
-			bOrder = bOrder && !iSecond;
+			bOrder = bOrder && !iSecond && !iOld;
+		}
+		else if (szPlugin[0] == 'b')
+		{
+			iSecond++;
+			bOrder = bOrder && !iOld;
 		}
 		else
 		{
-			iSecond++;
+			iOld++;
 		}
 	}
 
-	Check(bSingle, "two plugins print one message in each interval");
-	Check(iFirst >= 3 && iSecond >= 3 && bOrder, "the second plugin goes on when the first one is paused (%d and %d)", iFirst, iSecond);
+	Check(bSingle, "three plugins print one message in each interval");
+	Check(iFirst >= 3 && iSecond >= 2 && bOrder, "the second plugin goes on when the first one is paused (%d and %d)", iFirst, iSecond);
+	Check(iOld >= 2, "a plugin with version 1.0.0 reads the same file and goes on after them (%d)", iOld);
 
 	Write("DONE");
 	server_cmd("quit");
@@ -146,6 +183,7 @@ ResetSettings()
 	g_bS32SettingsRead = false;
 	g_bS32Ad = true;
 	g_flS32AdInterval = 0.0;
+	g_szS32SharedTag[0] = EOS;
 }
 
 Check(const bool:bPassed, const szName[], any:...)

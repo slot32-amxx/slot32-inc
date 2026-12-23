@@ -27,11 +27,13 @@
 #define S32_VERSION 10000
 
 stock g_szS32Tag[32];
+stock g_szS32SharedTag[32];
 
 /**
  * Prepares everything the plugins of the line have in common. Call it once in plugin_init(), before AutoExecConfig():
  *
- * - creates the cvar with the tag that s32_print() puts before the messages;
+ * - creates the cvar with the tag that s32_print() puts before the messages. The owner of the server can replace
+ *   the tags of all plugins with one, "chat_tag" in configs/slot32.ini;
  * - starts the console message with a link to the project, one for all plugins on the server.
  *
  * What is added to it later works in every plugin without changes in its source.
@@ -55,9 +57,11 @@ stock s32_init(const szTagCvar[], const szTag[])
  */
 stock s32_print(const id, const szFormat[], any:...)
 {
-	new szMessage[192];
+	new szMessage[192], szTag[32];
 	new iFirst = id ? id : 1;
 	new iLast = id ? id : MaxClients;
+
+	s32_get_tag(szTag, charsmax(szTag));
 
 	for (new iPlayer = iFirst; iPlayer <= iLast; iPlayer++)
 	{
@@ -69,15 +73,21 @@ stock s32_print(const id, const szFormat[], any:...)
 		SetGlobalTransTarget(iPlayer);
 		vformat(szMessage, charsmax(szMessage), szFormat, 3);
 
-		if (g_szS32Tag[0])
+		if (szTag[0])
 		{
-			client_print_color(iPlayer, print_team_default, "^1[^4%s^1] ^3%s", g_szS32Tag, szMessage);
+			client_print_color(iPlayer, print_team_default, "^1[^4%s^1] ^3%s", szTag, szMessage);
 		}
 		else
 		{
 			client_print_color(iPlayer, print_team_default, "^3%s", szMessage);
 		}
 	}
+}
+
+// The config of the plugin sets its cvar after the shared settings are read, so the two tags are kept apart
+stock s32_get_tag(szTag[], const iLen)
+{
+	copy(szTag, iLen, g_szS32SharedTag[0] ? g_szS32SharedTag : g_szS32Tag);
 }
 
 // Plugins built with different versions of this file share the settings file and the localinfo key.
@@ -149,7 +159,7 @@ stock s32_read_settings()
 
 	g_bS32SettingsRead = true;
 
-	new szPath[PLATFORM_MAX_PATH], szLine[128], szKey[32], szValue[16];
+	new szPath[PLATFORM_MAX_PATH], szLine[128], szKey[32], szValue[32];
 	get_localinfo("amxx_configsdir", szPath, charsmax(szPath));
 	add(szPath, charsmax(szPath), "/slot32.ini");
 
@@ -181,6 +191,10 @@ stock s32_read_settings()
 		{
 			flMinutes = str_to_float(szValue);
 		}
+		else if (equal(szKey, "chat_tag"))
+		{
+			copy(g_szS32SharedTag, charsmax(g_szS32SharedTag), szValue);
+		}
 	}
 
 	if (iFile)
@@ -191,6 +205,7 @@ stock s32_read_settings()
 	g_flS32AdInterval = floatmax(flMinutes, 1.0) * S32_AD_MINUTE;
 }
 
+// Keep the lines shorter than 120 bytes: version 1.0.0 would read the rest of a longer one as a setting
 stock s32_create_settings(const szPath[])
 {
 	new iFile = fopen(szPath, "wt");
@@ -204,6 +219,9 @@ stock s32_create_settings(const szPath[])
 	fputs(iFile, "; Message with a link to the project in the console of the players: 1 to show, 0 to turn off^n");
 	fputs(iFile, "console_ad = 1^n^n");
 	fputs(iFile, "; Minutes between the messages, at least 1^n");
-	fputs(iFile, "console_ad_interval = 5^n");
+	fputs(iFile, "console_ad_interval = 5^n^n");
+	fputs(iFile, "; One tag in the chat for all Slot32 plugins, up to 31 bytes. The brackets are added by the plugins^n");
+	fputs(iFile, "; Empty: every plugin has its own tag. If it is set, the tag cvars of the plugins are not used^n");
+	fputs(iFile, "chat_tag =^n");
 	fclose(iFile);
 }

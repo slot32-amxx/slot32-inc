@@ -2,6 +2,14 @@
 
 Versions follow [semantic versioning](https://semver.org).
 
+## Unreleased
+
+Plugins only have to be built again.
+
+### Added
+
+- `chat_tag` in `configs/slot32.ini`: one tag in the chat for all Slot32 plugins on the server. Empty by default, then every plugin has its own tag as before. A file that already exists is not changed, add the line by hand.
+
 ## 1.0.0 - 2026-12-23
 
 ### Added
