@@ -33,17 +33,22 @@ stock g_szS32SharedTag[32];
  * Prepares everything the plugins of the line have in common. Call it once in plugin_init(), before AutoExecConfig():
  *
  * - creates the cvar with the tag that s32_print() puts before the messages. The owner of the server can replace
- *   the tags of all plugins with one, "chat_tag" in configs/slot32.ini;
+ *   the tags of all plugins with one, "chat_tag" in configs/slot32.ini. A plugin that prints nothing to the chat
+ *   calls s32_init() without parameters and gets no such cvar;
  * - starts the console message with a link to the project, one for all plugins on the server.
  *
  * What is added to it later works in every plugin without changes in its source.
  *
- * @param szTagCvar     Name of the tag cvar, "<prefix>_tag"
+ * @param szTagCvar     Name of the tag cvar, "<prefix>_tag". Empty for no cvar, since 1.4.0
  * @param szTag         Default tag, usually the name of the plugin, up to 31 bytes
  */
-stock s32_init(const szTagCvar[], const szTag[])
+stock s32_init(const szTagCvar[] = "", const szTag[] = "")
 {
-	bind_pcvar_string(create_cvar(szTagCvar, szTag, _, "Tag before the messages, without the brackets, empty for no tag"), g_szS32Tag, charsmax(g_szS32Tag));
+	if (szTagCvar[0])
+	{
+		bind_pcvar_string(create_cvar(szTagCvar, szTag, _, "Tag before the messages, without the brackets, empty for no tag"), g_szS32Tag, charsmax(g_szS32Tag));
+	}
+
 	s32_start_ad();
 }
 
