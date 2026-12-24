@@ -23,6 +23,7 @@ public plugin_init()
 
 	TestSettings();
 	TestTag();
+	s32_menu_register("Slot32 Test", "OnMenu");
 	remove_task();
 	Check(bool:task_exists(S32_AD_TASK), "remove_task() of a plugin does not stop the ad");
 	remove_task(S32_AD_TASK);
@@ -113,6 +114,7 @@ public TestPrint()
 	Check(bool:is_user_connected(id), "printing to everyone, a bot and an empty slot");
 
 	TestAccess(id);
+	TestMenu(id);
 }
 
 TestAccess(const id)
@@ -129,6 +131,69 @@ TestAccess(const id)
 	remove_user_flags(id);
 	Check(!s32_has_access(id, "t"), "a lost flag is noticed at once");
 	Check(s32_has_access(id, ""), "a player without flags has access when the cvar is empty");
+}
+
+TestMenu(const id)
+{
+	s32_menu_start(id, "Plugin", "You have %s points", s32_menu_accent("%d", 44));
+	s32_menu_column("Price");
+	s32_menu_info("Ends in %s days", s32_menu_box("%d", 23));
+	s32_menu_item("First", "value");
+	s32_menu_item(fmt("Second %s", s32_menu_note("8000$")), .szRight = "5");
+	s32_menu_item(fmt("Take %s now", s32_menu_accent("16000$")));
+	s32_menu_show("Slot32 Test");
+	CheckMenu("\r[\yPlugin\r]\w You have \r44\w points\y\RPrice^n\wEnds in \r[\y23\r]\w days^n^n\r1.\w First: \yvalue^n\r2.\w Second \r(\y8000$\r)\w\y\R5^n\r3.\w Take \y16000$\w now^n^n\r0.\w Exit",
+		"accents, brackets, a line under the title and the right column");
+
+	s32_menu_start(id, "Plugin", "States");
+	s32_menu_item("Chosen", .iState = S32_ITEM_CHOSEN);
+	s32_menu_item("Off", "30%", S32_ITEM_DISABLED, "5");
+	s32_menu_item(fmt("Wait %s %s %s", s32_menu_accent("50%%"), s32_menu_note("note"), s32_menu_box("160")), .iState = S32_ITEM_DISABLED);
+	s32_menu_gap();
+	s32_menu_item("Danger", .iState = S32_ITEM_DANGER);
+	s32_menu_show("Slot32 Test", "");
+	CheckMenu("\r[\yPlugin\r]\w States^n^n\r1.\y Chosen^n\d2.\d Off: 30%\d\R5^n\d3.\d Wait \d50%\d (note) \r[\y160\r]\d^n^n\r4.\r Danger", "chosen, disabled, dangerous, a separate group and no zero");
+
+	new iMenu, iKeys;
+	get_user_menu(id, iMenu, iKeys);
+	Check(iMenu == register_menuid("Slot32 Test") && iKeys == (MENU_KEY_1 | MENU_KEY_4), "menu: the player has it, the keys of disabled items and of a missing zero do not work");
+
+	set_user_info(id, "lang", "ru");
+	s32_menu_start(id, "Plugin", "%l", "YES");
+	s32_menu_item(fmt("%l", "NO"));
+	s32_menu_show("Slot32 Test", "BACK");
+	CheckMenu("\r[\yPlugin\r]\w Да^n^n\r1.\w Нет^n^n\r0.\w Назад", "Back and the language of the player");
+
+	s32_menu_start(id, "Plugin", "Many");
+
+	for (new i = 1; i <= 12; i++)
+	{
+		s32_menu_item("Item with a very long text that does not fit into the menu of the client");
+	}
+
+	s32_menu_show("Slot32 Test");
+	get_user_menu(id, iMenu, iKeys);
+	Check(iKeys == 1023 && strlen(g_szS32Menu) == charsmax(g_szS32Menu), "menu: too many items and too much text do no harm");
+}
+
+CheckMenu(const szExpected[], const szName[])
+{
+	// equal() compares cells, and the same letter may have another sign in a string of the compiler
+	new szMenu[512], szCopy[512];
+	formatex(szMenu, charsmax(szMenu), "%s", g_szS32Menu);
+	formatex(szCopy, charsmax(szCopy), "%s", szExpected);
+	new bool:bSame = bool:equal(szMenu, szCopy);
+	Check(bSame, "menu: %s", szName);
+
+	if (!bSame)
+	{
+		write_file(RESULTS, szMenu);
+	}
+}
+
+public OnMenu(const id, const iKey)
+{
+	return PLUGIN_HANDLED;
 }
 
 public PauseFirstAd()
