@@ -9,7 +9,7 @@ Plugins only have to be built again.
 ### Added
 
 - `s32_has_access`: checks a player against the flags of an `_access` cvar. Empty or `0` means everyone.
-- `s32_menu_register`, `s32_menu_start`, `s32_menu_info`, `s32_menu_item`, `s32_menu_show`: menus that look the same in all plugins.
+- `s32_menu_register`, `s32_menu_start`, `s32_menu_show` and other `s32_menu_` functions: menus that look the same in all plugins.
 
 ## 1.1.0 - 2026-12-24
 
