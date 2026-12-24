@@ -111,6 +111,24 @@ public TestPrint()
 	g_szS32SharedTag[0] = EOS;
 	s32_print(0, "Without a tag");
 	Check(bool:is_user_connected(id), "printing to everyone, a bot and an empty slot");
+
+	TestAccess(id);
+}
+
+TestAccess(const id)
+{
+	remove_user_flags(id);
+	set_user_flags(id, read_flags("bt"));
+
+	Check(s32_has_access(id, ""), "no flags in the cvar: access for everyone");
+	Check(s32_has_access(id, "0"), "0 in the cvar: access for everyone");
+	Check(s32_has_access(id, "t"), "the player has the flag");
+	Check(s32_has_access(id, "mt"), "one of several flags is enough");
+	Check(!s32_has_access(id, "m"), "the player has other flags");
+
+	remove_user_flags(id);
+	Check(!s32_has_access(id, "t"), "a lost flag is noticed at once");
+	Check(s32_has_access(id, ""), "a player without flags has access when the cvar is empty");
 }
 
 public PauseFirstAd()

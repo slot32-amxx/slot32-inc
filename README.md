@@ -28,6 +28,7 @@ Needs AMX Mod X 1.9 or newer, no modules. Every function is described in [slot32
 | --- | --- |
 | `s32_init` | Call once in `plugin_init`. Creates the cvar with the tag and starts the shared console line |
 | `s32_print` | Prints a chat message in the common style, in the language of each player |
+| `s32_has_access` | Checks a player against the flags of an `_access` cvar, empty or `0` for everyone |
 | `S32_VERSION` | Version of the file, `10203` is 1.2.3 |
 
 Everything else in the file is internal.
@@ -48,7 +49,7 @@ public plugin_init()
 }
 ```
 
-A function is added only when two plugins need it. What a plugin could use in one version works the same way in all later ones, `tests/api_1_0.sma` watches over that.
+A function is added only when two plugins need it. What a plugin could use in one version works the same way in all later ones, the files `tests/api_*.sma` watch over that.
 
 ## Building
 
