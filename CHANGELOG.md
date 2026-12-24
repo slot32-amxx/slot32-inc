@@ -2,6 +2,14 @@
 
 Versions follow [semantic versioning](https://semver.org).
 
+## Unreleased
+
+Plugins only have to be built again.
+
+### Added
+
+- `s32_has_access`: checks a player against the flags of an `_access` cvar. Empty or `0` means everyone.
+
 ## 1.1.0 - 2026-12-24
 
 Plugins only have to be built again.

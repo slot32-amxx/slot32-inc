@@ -6,7 +6,7 @@
 //
 // Requires AMX Mod X 1.9 or newer.
 //
-// For plugins: S32_VERSION, s32_init(), s32_print(). Everything else is internal and may change.
+// For plugins: S32_VERSION, s32_init(), s32_print(), s32_has_access(). Everything else is internal and may change.
 
 #if defined _slot32_included
 	#endinput
@@ -82,6 +82,27 @@ stock s32_print(const id, const szFormat[], any:...)
 			client_print_color(iPlayer, print_team_default, "^3%s", szMessage);
 		}
 	}
+}
+
+/**
+ * Checks whether a player may use something that the owner of the server limits with a "<prefix>_access" cvar.
+ * The flags are read on every call, so a player who gets or loses them is noticed at once.
+ *
+ * @param id            Player index
+ * @param szFlags       Value of the cvar: flags from users.ini, any of them is enough. Empty or "0" for everyone
+ *
+ * @return              True if the player has access
+ * @since 1.2.0
+ */
+stock bool:s32_has_access(const id, const szFlags[])
+{
+	// read_flags() would take "0" for a real flag
+	if (!szFlags[0] || szFlags[0] == '0')
+	{
+		return true;
+	}
+
+	return (get_user_flags(id) & read_flags(szFlags)) != 0;
 }
 
 // The config of the plugin sets its cvar after the shared settings are read, so the two tags are kept apart
