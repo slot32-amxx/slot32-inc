@@ -23,6 +23,7 @@ public plugin_init()
 
 	TestSettings();
 	TestTag();
+	s32_menu_register("Slot32 Test", "OnMenu");
 	remove_task();
 	Check(bool:task_exists(S32_AD_TASK), "remove_task() of a plugin does not stop the ad");
 	remove_task(S32_AD_TASK);
@@ -113,6 +114,7 @@ public TestPrint()
 	Check(bool:is_user_connected(id), "printing to everyone, a bot and an empty slot");
 
 	TestAccess(id);
+	TestMenu(id);
 }
 
 TestAccess(const id)
@@ -129,6 +131,47 @@ TestAccess(const id)
 	remove_user_flags(id);
 	Check(!s32_has_access(id, "t"), "a lost flag is noticed at once");
 	Check(s32_has_access(id, ""), "a player without flags has access when the cvar is empty");
+}
+
+TestMenu(const id)
+{
+	s32_menu_start(id, "Plugin", "%s %d", "Title", 1);
+	s32_menu_item("First", "value");
+	s32_menu_item("Second", .szNote = "8000$");
+	s32_menu_item("Third", .iState = S32_ITEM_CHOSEN);
+	s32_menu_item("Fourth", "30%", "note", S32_ITEM_DISABLED);
+	s32_menu_show("Slot32 Test");
+
+	Check(bool:equal(g_szS32Menu, "\r[\yPlugin\r]\w Title 1^n^n\r1.\w First: \yvalue^n\r2.\w Second \r(\y8000$\r)^n\r3.\y Third^n\d4. Fourth: 30% (note)^n^n\r0.\w Exit"),
+		"menu: title, value, note, chosen, disabled and Exit");
+
+	new iMenu, iKeys;
+	get_user_menu(id, iMenu, iKeys);
+	Check(iMenu == register_menuid("Slot32 Test") && iKeys == (MENU_KEY_1 | MENU_KEY_2 | MENU_KEY_3 | MENU_KEY_0), "menu: the player has it, the key of a disabled item does not work");
+
+	set_user_info(id, "lang", "ru");
+	s32_menu_start(id, "Plugin", "%l", "YES");
+	s32_menu_info("Left", "23");
+	s32_menu_item(fmt("%l", "NO"));
+	s32_menu_show("Slot32 Test", true);
+	// equal() compares cells, and the same letter may have another sign in a string of the compiler
+	Check(bool:equal(fmt("%s", g_szS32Menu), fmt("%s", "\r[\yPlugin\r]\w Да^n\wLeft \r[\y23\r]^n^n\r1.\w Нет^n^n\r0.\w Назад")), "menu: a line under the title, Back and the language of the player");
+
+	s32_menu_start(id, "Plugin", "Many");
+
+	for (new i = 1; i <= 12; i++)
+	{
+		s32_menu_item("Item with a very long text that does not fit into the menu of the client");
+	}
+
+	s32_menu_show("Slot32 Test");
+	get_user_menu(id, iMenu, iKeys);
+	Check(iKeys == 1023 && strlen(g_szS32Menu) == charsmax(g_szS32Menu), "menu: too many items and too much text do no harm");
+}
+
+public OnMenu(const id, const iKey)
+{
+	return PLUGIN_HANDLED;
 }
 
 public PauseFirstAd()

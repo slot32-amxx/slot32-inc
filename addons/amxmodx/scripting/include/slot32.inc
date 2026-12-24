@@ -6,7 +6,7 @@
 //
 // Requires AMX Mod X 1.9 or newer.
 //
-// For plugins: S32_VERSION, s32_init(), s32_print(), s32_has_access(). Everything else is internal and may change.
+// For plugins: S32_VERSION, s32_init(), s32_print(), s32_has_access(), s32_menu_*(). Everything else is internal and may change.
 
 #if defined _slot32_included
 	#endinput
@@ -103,6 +103,159 @@ stock bool:s32_has_access(const id, const szFlags[])
 	}
 
 	return (get_user_flags(id) & read_flags(szFlags)) != 0;
+}
+
+/**
+ * Menus in the common look: a title, an optional line under it, up to nine items and "0. Exit" or "0. Back".
+ *
+ *     [KillFade] Fade after a kill
+ *
+ *     1. Color: blue
+ *     2. Status: enabled
+ *
+ *     0. Exit
+ *
+ * The colors, brackets and numbers are added here, the texts are plain. One menu is built at a time, for one player:
+ *
+ *     s32_menu_start(id, "KillFade", "%l", "KFD_MENU_TITLE");
+ *     s32_menu_item(fmt("%l", "KFD_MENU_COLOR"), fmt("%l", "KFD_COLOR_BLUE"));
+ *     s32_menu_show("KillFade Main");
+ *
+ * The client shows about 500 bytes of a menu, the rest is cut off.
+ */
+enum S32MenuItem
+{
+	S32_ITEM_NORMAL,
+	S32_ITEM_CHOSEN,    // the current choice in a list, yellow
+	S32_ITEM_DISABLED   // grey, the key does not work
+};
+
+/** Key number that the handler gets for "0. Exit" and "0. Back". The first item is 0, the second one is 1. */
+#define S32_KEY_ZERO 9
+
+stock g_szS32Menu[512];
+stock g_iS32MenuLength;
+stock g_iS32MenuItems;
+stock g_iS32MenuKeys;
+stock g_iS32MenuPlayer;
+
+/**
+ * Registers a menu. Call it once in plugin_init() for every menu.
+ *
+ * @param szMenu        Name of the menu for s32_menu_show(), players do not see it. Has to be unique on the server
+ * @param szHandler     Public function(id, iKey). Called only for the keys of the items that are not disabled and for
+ *                      S32_KEY_ZERO. Return PLUGIN_HANDLED from it
+ * @since 1.2.0
+ */
+stock s32_menu_register(const szMenu[], const szHandler[])
+{
+	// "Exit" and "Back"
+	register_dictionary("common.txt");
+	register_menucmd(register_menuid(szMenu), 1023, szHandler);
+}
+
+/**
+ * Starts a new menu. After it "%l" in fmt() gives the language of this player.
+ *
+ * @param id            Player who will see the menu
+ * @param szName        Name of the plugin, shown in brackets
+ * @param szFormat      Format string of the title: what the menu is about
+ * @param ...           Format parameters
+ * @since 1.2.0
+ */
+stock s32_menu_start(const id, const szName[], const szFormat[], any:...)
+{
+	new szTitle[96];
+	SetGlobalTransTarget(id);
+	vformat(szTitle, charsmax(szTitle), szFormat, 4);
+
+	g_iS32MenuPlayer = id;
+	g_iS32MenuItems = 0;
+	g_iS32MenuKeys = 1 << S32_KEY_ZERO;
+	g_iS32MenuLength = formatex(g_szS32Menu, charsmax(g_szS32Menu), "\r[\y%s\r]\w %s^n", szName, szTitle);
+}
+
+/**
+ * Adds a line under the title. Call it before the first item.
+ *
+ * @param szText        Text of the line
+ * @param szValue       What is important in it, shown in brackets after the text. Empty for none
+ * @since 1.2.0
+ */
+stock s32_menu_info(const szText[], const szValue[] = "")
+{
+	s32_menu_add(fmt("\w%s", szText));
+
+	if (szValue[0])
+	{
+		s32_menu_add(fmt(" \r[\y%s\r]", szValue));
+	}
+
+	s32_menu_add("^n");
+}
+
+/**
+ * Adds an item with the next number, up to nine.
+ *
+ * @param szText        Text of the item
+ * @param szValue       Current value, shown after a colon: "Color: blue". Empty for none
+ * @param szNote        Price or condition, shown in brackets: "Gold AK47 (8000$)". Empty for none
+ * @param iState        S32_ITEM_NORMAL, S32_ITEM_CHOSEN or S32_ITEM_DISABLED
+ * @since 1.2.0
+ */
+stock s32_menu_item(const szText[], const szValue[] = "", const szNote[] = "", const S32MenuItem:iState = S32_ITEM_NORMAL)
+{
+	if (g_iS32MenuItems == 9)
+	{
+		return;
+	}
+
+	if (!g_iS32MenuItems)
+	{
+		s32_menu_add("^n");
+	}
+
+	new bool:bDisabled = iState == S32_ITEM_DISABLED;
+
+	if (!bDisabled)
+	{
+		g_iS32MenuKeys |= 1 << g_iS32MenuItems;
+	}
+
+	g_iS32MenuItems++;
+	s32_menu_add(fmt("%s%d.%s %s", bDisabled ? "\d" : "\r", g_iS32MenuItems, bDisabled ? "" : iState == S32_ITEM_CHOSEN ? "\y" : "\w", szText));
+
+	if (szValue[0])
+	{
+		s32_menu_add(fmt(bDisabled ? ": %s" : ": \y%s", szValue));
+	}
+
+	if (szNote[0])
+	{
+		s32_menu_add(fmt(bDisabled ? " (%s)" : " \r(\y%s\r)", szNote));
+	}
+
+	s32_menu_add("^n");
+}
+
+/**
+ * Shows the menu that has been built. It stays open until the player presses a key.
+ *
+ * Do not call it in client_putinserver(): show_menu() of AMX Mod X can crash the server there, seen with a fake client.
+ *
+ * @param szMenu        Name from s32_menu_register()
+ * @param bBack         True for "0. Back" in a menu that was opened from another one, false for "0. Exit"
+ * @since 1.2.0
+ */
+stock s32_menu_show(const szMenu[], const bool:bBack = false)
+{
+	s32_menu_add(fmt("^n\r0.\w %l", bBack ? "BACK" : "EXIT"));
+	show_menu(g_iS32MenuPlayer, g_iS32MenuKeys, g_szS32Menu, _, szMenu);
+}
+
+stock s32_menu_add(const szText[])
+{
+	g_iS32MenuLength += copy(g_szS32Menu[g_iS32MenuLength], charsmax(g_szS32Menu) - g_iS32MenuLength, szText);
 }
 
 // The config of the plugin sets its cvar after the shared settings are read, so the two tags are kept apart
