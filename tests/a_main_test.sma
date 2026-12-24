@@ -164,6 +164,8 @@ TestMenu(const id)
 	s32_menu_show("Slot32 Test", "BACK");
 	CheckMenu("\r[\yPlugin\r]\w Да^n^n\r1.\w Нет^n^n\r0.\w Назад", "Back and the language of the player");
 
+	TestPages(id);
+
 	s32_menu_start(id, "Plugin", "Many");
 
 	for (new i = 1; i <= 12; i++)
@@ -174,6 +176,39 @@ TestMenu(const id)
 	s32_menu_show("Slot32 Test");
 	get_user_menu(id, iMenu, iKeys);
 	Check(iKeys == 1023 && strlen(g_szS32Menu) == charsmax(g_szS32Menu), "menu: too many items and too much text do no harm");
+}
+
+TestPages(const id)
+{
+	new iMenu, iKeys;
+	set_user_info(id, "lang", "en");
+
+	s32_menu_start(id, "Plugin", "Pages");
+	s32_menu_pages(0, 2);
+
+	for (new i = 1; i <= 9; i++)
+	{
+		s32_menu_item(fmt("%d", i));
+	}
+
+	s32_menu_show("Slot32 Test");
+	CheckMenu("\r[\yPlugin\r]\w Pages\R1/2^n^n\r1.\w 1^n\r2.\w 2^n\r3.\w 3^n\r4.\w 4^n\r5.\w 5^n\r6.\w 6^n\r7.\w 7^n^n\d8. Back^n\r9.\w More^n\r0.\w Exit", "the first page has seven items");
+	get_user_menu(id, iMenu, iKeys);
+	Check(iKeys == 1023 & ~MENU_KEY_8, "menu: there is no way back from the first page");
+
+	s32_menu_start(id, "Plugin", "Pages");
+	s32_menu_pages(1, 2);
+	s32_menu_item("8");
+	s32_menu_show("Slot32 Test", "BACK");
+	CheckMenu("\r[\yPlugin\r]\w Pages\R2/2^n^n\r1.\w 8^n^n\r8.\w Back^n\d9. More^n\r0.\w Back", "the last page keeps the numbers 8 and 9");
+	get_user_menu(id, iMenu, iKeys);
+	Check(iKeys == (MENU_KEY_1 | MENU_KEY_8 | MENU_KEY_0), "menu: keys without an item do not work on the last page");
+
+	s32_menu_start(id, "Plugin", "Pages");
+	s32_menu_pages(0, 1);
+	s32_menu_item("1");
+	s32_menu_show("Slot32 Test");
+	CheckMenu("\r[\yPlugin\r]\w Pages^n^n\r1.\w 1^n^n\r0.\w Exit", "one page looks like a menu without pages");
 }
 
 CheckMenu(const szExpected[], const szName[])

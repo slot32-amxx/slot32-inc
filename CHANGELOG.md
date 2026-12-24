@@ -2,6 +2,14 @@
 
 Versions follow [semantic versioning](https://semver.org).
 
+## Unreleased
+
+Plugins only have to be built again.
+
+### Added
+
+- `s32_menu_pages`: long lists in menus are divided into pages with "8. Back" and "9. More".
+
 ## 1.2.0 - 2026-12-24
 
 Plugins only have to be built again.

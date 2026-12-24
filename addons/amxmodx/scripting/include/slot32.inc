@@ -137,6 +137,13 @@ enum S32MenuItem
 /** Key number that the handler gets for the item "0". The first item is 0, the second one is 1. */
 #define S32_KEY_ZERO 9
 
+/** Key numbers of "8. Back" and "9. More" in a menu with pages. */
+#define S32_KEY_PREVIOUS 7
+#define S32_KEY_NEXT 8
+
+/** Items on one page of a menu with pages. */
+#define S32_PAGE_ITEMS 7
+
 // Marks in the texts, replaced with the colors when it is known where the text stands
 #define S32_MARK_ACCENT "^x01"
 #define S32_MARK_NOTE "^x02"
@@ -150,6 +157,8 @@ stock g_iS32MenuLength;
 stock g_iS32MenuItems;
 stock g_iS32MenuKeys;
 stock g_iS32MenuPlayer;
+stock g_iS32MenuPage;
+stock g_iS32MenuPages;
 
 /**
  * Registers a menu. Call it once in plugin_init() for every menu.
@@ -234,6 +243,8 @@ stock s32_menu_start(const id, const szName[], const szFormat[], any:...)
 	vformat(szTitle, charsmax(szTitle), szFormat, 4);
 
 	g_iS32MenuPlayer = id;
+	g_iS32MenuPage = 0;
+	g_iS32MenuPages = 1;
 	g_iS32MenuItems = 0;
 	g_iS32MenuKeys = 0;
 	g_iS32MenuLength = 0;
@@ -250,6 +261,28 @@ stock s32_menu_start(const id, const szName[], const szFormat[], any:...)
 stock s32_menu_column(const szText[])
 {
 	s32_menu_add(fmt("\y\R%s", szText));
+}
+
+/**
+ * Makes one page of a long list: the number of the page stands at the right end of the title, "8. Back" and "9. More"
+ * under the items. Call it right after s32_menu_start(), not together with s32_menu_column(), then add at most
+ * S32_PAGE_ITEMS items. With one page nothing is added.
+ *
+ * The handler gets S32_KEY_PREVIOUS and S32_KEY_NEXT and shows the other page.
+ *
+ * @param iPage         Page to show, the first one is 0
+ * @param iPages        Number of pages
+ * @since 1.3.0
+ */
+stock s32_menu_pages(const iPage, const iPages)
+{
+	g_iS32MenuPage = iPage;
+	g_iS32MenuPages = iPages;
+
+	if (iPages > 1)
+	{
+		s32_menu_add(fmt("\R%d/%d", iPage + 1, iPages));
+	}
 }
 
 /**
@@ -278,7 +311,7 @@ stock s32_menu_info(const szFormat[], any:...)
  */
 stock s32_menu_item(const szText[], const szValue[] = "", const S32MenuItem:iState = S32_ITEM_NORMAL, const szRight[] = "")
 {
-	if (g_iS32MenuItems == 9)
+	if (g_iS32MenuItems == (g_iS32MenuPages > 1 ? S32_PAGE_ITEMS : 9))
 	{
 		return;
 	}
@@ -341,13 +374,34 @@ stock s32_menu_gap()
  */
 stock s32_menu_show(const szMenu[], const szZeroKey[] = "EXIT")
 {
+	if (g_iS32MenuPages > 1)
+	{
+		s32_menu_add("^n");
+		s32_menu_turn(S32_KEY_PREVIOUS, "BACK", g_iS32MenuPage > 0);
+		s32_menu_turn(S32_KEY_NEXT, "MORE", g_iS32MenuPage < g_iS32MenuPages - 1);
+	}
+
 	if (szZeroKey[0])
 	{
 		g_iS32MenuKeys |= 1 << S32_KEY_ZERO;
-		s32_menu_add(fmt("^n^n\r0.\w %l", szZeroKey));
+		s32_menu_add(g_iS32MenuPages > 1 ? "^n" : "^n^n");
+		s32_menu_add(fmt("\r0.\w %l", szZeroKey));
 	}
 
 	show_menu(g_iS32MenuPlayer, g_iS32MenuKeys, g_szS32Menu, _, szMenu);
+}
+
+stock s32_menu_turn(const iKey, const szKey[], const bool:bPossible)
+{
+	if (bPossible)
+	{
+		g_iS32MenuKeys |= 1 << iKey;
+		s32_menu_add(fmt("^n\r%d.\w %l", iKey + 1, szKey));
+	}
+	else
+	{
+		s32_menu_add(fmt("^n\d%d. %l", iKey + 1, szKey));
+	}
 }
 
 // Replaces the marks. szColor is the color of the text around them
