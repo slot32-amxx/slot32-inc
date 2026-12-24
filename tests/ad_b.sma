@@ -10,7 +10,8 @@
 public plugin_init()
 {
 	register_plugin("Ad Test B", "1.0.0", "belomaxorka");
-	s32_init("adb_tag", "Ad Test");
+	// A plugin without a tag takes part in it too
+	s32_init();
 }
 
 OnAd()

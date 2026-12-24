@@ -2,6 +2,14 @@
 
 Versions follow [semantic versioning](https://semver.org).
 
+## Unreleased
+
+Plugins only have to be built again.
+
+### Changed
+
+- `s32_init` can be called without parameters. A plugin that prints nothing to the chat then has no cvar with a tag, which would do nothing.
+
 ## 1.3.0 - 2026-12-24
 
 Plugins only have to be built again.

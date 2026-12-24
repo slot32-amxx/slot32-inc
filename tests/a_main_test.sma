@@ -22,6 +22,7 @@ public plugin_init()
 	add(g_szSettings, charsmax(g_szSettings), "/slot32.ini");
 
 	TestSettings();
+	TestNoTag();
 	TestTag();
 	s32_menu_register("Slot32 Test", "OnMenu");
 	remove_task();
@@ -61,6 +62,15 @@ TestSettings()
 	new szLine[64];
 	read_file(g_szSettings, 0, szLine, charsmax(szLine));
 	Check(bool:equal(szLine, "console_ad_interval = 1"), "a file of the server owner is not overwritten");
+}
+
+TestNoTag()
+{
+	new iCvars = get_plugins_cvarsnum();
+	s32_init();
+	Check(get_plugins_cvarsnum() == iCvars && !g_szS32Tag[0], "without parameters no tag cvar is created");
+	Check(bool:task_exists(S32_AD_TASK), "without parameters the ad is started");
+	remove_task(S32_AD_TASK);
 }
 
 TestTag()
