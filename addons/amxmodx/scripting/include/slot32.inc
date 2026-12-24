@@ -24,7 +24,7 @@
  *         #error This plugin needs slot32.inc 1.0.0 or newer
  *     #endif
  */
-#define S32_VERSION 10100
+#define S32_VERSION 10200
 
 stock g_szS32Tag[32];
 stock g_szS32SharedTag[32];
