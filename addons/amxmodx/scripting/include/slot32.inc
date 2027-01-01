@@ -555,7 +555,7 @@ stock s32_read_settings()
 	new iFile = fopen(szPath, "rt");
 	new bool:bFirstLine = true;
 
-	// A line longer than the buffer is cut. fgets() drops the rest of it, seen on 1.9 and 1.10
+	// A line longer than the buffer is cut: fgets() drops the rest, up to 4 KB. Checked on 1.9 and 1.10
 	while (iFile && fgets(iFile, szLine, charsmax(szLine)))
 	{
 		// Notepad may put this mark at the start of the file
