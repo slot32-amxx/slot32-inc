@@ -9,6 +9,8 @@
 
 new const RESULTS[] = "test_results.txt";
 new const AD_LOG[] = "ad_test.txt";
+// Alone, because the letters after it could be taken for a part of the last number
+new const NOTEPAD_MARK[] = "^xEF^xBB^xBF";
 
 new g_szSettings[PLATFORM_MAX_PATH];
 
@@ -56,13 +58,13 @@ TestSettings()
 	ReadSettings("console_ad_interval = 0");
 	Check(g_flS32AdInterval == S32_AD_MINUTE, "the interval is at least a minute");
 
-	ReadSettings("^xEF^xBB^xBFconsole_ad = 0^nconsole_ad_interval = 3");
+	ReadSettings(fmt("%sconsole_ad = 0^nconsole_ad_interval = 3", NOTEPAD_MARK));
 	Check(!g_bS32Ad && g_flS32AdInterval == 3.0 * S32_AD_MINUTE, "a setting on the first line after the mark of Notepad is read");
 
-	ReadSettings("^xEF^xBB^xBF; console_ad = 0^nconsole_ad_interval = 3");
+	ReadSettings(fmt("%s; console_ad = 0^nconsole_ad_interval = 3", NOTEPAD_MARK));
 	Check(g_bS32Ad && g_flS32AdInterval == 3.0 * S32_AD_MINUTE, "a comment after the mark of Notepad stays a comment");
 
-	ReadSettings("^xEF^xBB^xBFchat_tag = Мой сервер");
+	ReadSettings(fmt("%schat_tag = Мой сервер", NOTEPAD_MARK));
 	Check(IsTag("Мой сервер"), "the shared tag after the mark of Notepad is read");
 
 	// The buffer of the line has 127 letters: the setting stands right behind them
