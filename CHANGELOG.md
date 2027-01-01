@@ -2,7 +2,7 @@
 
 Versions follow [semantic versioning](https://semver.org).
 
-## Unreleased
+## 1.4.1 - 2027-01-02
 
 Plugins only have to be built again.
 
