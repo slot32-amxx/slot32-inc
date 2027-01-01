@@ -11,6 +11,14 @@ public plugin_init()
 {
 	register_plugin("Ad Test A", "1.0.0", "belomaxorka");
 	s32_init("ada_tag", "Ad Test");
+	// hltv_test.sma has a menu with the same name
+	s32_menu_register("Slot32 Keys", "OnKeys");
+}
+
+public OnKeys(const id, const iKey)
+{
+	write_file("test_results.txt", "FAIL key: the handler of another plugin with the same name of the menu was called");
+	return PLUGIN_HANDLED;
 }
 
 OnAd()

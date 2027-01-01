@@ -2,6 +2,21 @@
 
 Versions follow [semantic versioning](https://semver.org).
 
+## Unreleased
+
+Plugins only have to be built again.
+
+### Fixed
+
+- A tag from the `_tag` cvar of a plugin that is longer than 31 bytes is no longer cut in the middle of a letter. `chat_tag` was already cut correctly.
+- A setting on the first line of `configs/slot32.ini` works when Notepad has saved the file as UTF-8 with BOM.
+- HLTV proxies no longer get the chat messages and the console line with the link, the same as bots.
+
+### Changed
+
+- The constants `S32_ITEM_*`, `S32_KEY_*` and `S32_PAGE_ITEMS` are listed as public. They have not changed.
+- The comments say what the names of menus must look like, how long a marked text may be and in which order the menu functions are called.
+
 ## 1.4.0 - 2026-12-24
 
 Plugins only have to be built again.
