@@ -6,7 +6,14 @@
 //
 // Requires AMX Mod X 1.9 or newer.
 //
-// For plugins: S32_VERSION, s32_init(), s32_print(), s32_has_access(), s32_menu_*(). Everything else is internal and may change.
+// For plugins:
+// - S32_VERSION, s32_init(), s32_print(), s32_has_access();
+// - s32_menu_register(), s32_menu_start(), s32_menu_column(), s32_menu_pages(), s32_menu_info(), s32_menu_item(),
+//   s32_menu_gap(), s32_menu_show(), s32_menu_accent(), s32_menu_note(), s32_menu_box();
+// - S32_ITEM_NORMAL, S32_ITEM_CHOSEN, S32_ITEM_DANGER, S32_ITEM_DISABLED;
+// - S32_KEY_ZERO, S32_KEY_PREVIOUS, S32_KEY_NEXT, S32_PAGE_ITEMS.
+//
+// Everything else is internal and may change, s32_menu_text(), s32_menu_add() and s32_menu_turn() too.
 
 #if defined _slot32_included
 	#endinput
@@ -26,7 +33,7 @@
  */
 #define S32_VERSION 10400
 
-stock g_szS32Tag[32];
+stock g_iS32TagCvar;
 stock g_szS32SharedTag[32];
 
 /**
@@ -40,13 +47,13 @@ stock g_szS32SharedTag[32];
  * What is added to it later works in every plugin without changes in its source.
  *
  * @param szTagCvar     Name of the tag cvar, "<prefix>_tag". Empty for no cvar, since 1.4.0
- * @param szTag         Default tag, usually the name of the plugin, up to 31 bytes
+ * @param szTag         Default tag, usually the name of the plugin, up to 31 bytes. A longer one is cut
  */
 stock s32_init(const szTagCvar[] = "", const szTag[] = "")
 {
 	if (szTagCvar[0])
 	{
-		bind_pcvar_string(create_cvar(szTagCvar, szTag, _, "Tag before the messages, without the brackets, empty for no tag"), g_szS32Tag, charsmax(g_szS32Tag));
+		g_iS32TagCvar = create_cvar(szTagCvar, szTag, _, "Tag before the messages, without the brackets, empty for no tag");
 	}
 
 	s32_start_ad();
@@ -56,7 +63,10 @@ stock s32_init(const szTagCvar[] = "", const szTag[] = "")
  * Prints a chat message in the common style: [Tag] message.
  * The brackets have the default color, the tag is green, the message has the color of the reader's team.
  *
- * @param id            Player index, 0 for everyone. Each player reads the message in their own language
+ * It changes the language of "%l" in fmt(): do not call it between s32_menu_start() and s32_menu_show().
+ *
+ * @param id            Player index, 0 for everyone. Each player reads the message in their own language.
+ *                      Bots and HLTV get nothing
  * @param szFormat      Format string, "%l" for the language keys
  * @param ...           Format parameters
  */
@@ -70,7 +80,7 @@ stock s32_print(const id, const szFormat[], any:...)
 
 	for (new iPlayer = iFirst; iPlayer <= iLast; iPlayer++)
 	{
-		if (!is_user_connected(iPlayer) || is_user_bot(iPlayer))
+		if (!s32_is_reader(iPlayer))
 		{
 			continue;
 		}
@@ -87,6 +97,12 @@ stock s32_print(const id, const szFormat[], any:...)
 			client_print_color(iPlayer, print_team_default, "^3%s", szMessage);
 		}
 	}
+}
+
+// Bots and HLTV proxies get no messages
+stock bool:s32_is_reader(const id)
+{
+	return is_user_connected(id) && !is_user_bot(id) && !is_user_hltv(id);
 }
 
 /**
@@ -168,7 +184,9 @@ stock g_iS32MenuPages;
 /**
  * Registers a menu. Call it once in plugin_init() for every menu.
  *
- * @param szMenu        Name of the menu for s32_menu_show(), players do not see it. Has to be unique on the server
+ * @param szMenu        Name of the menu for s32_menu_show(), players do not see it. Has to be unique in the plugin, and
+ *                      no name may contain another one: AMX Mod X takes "VoteMap" and "VoteMap Confirm" for the same
+ *                      menu and calls only the first handler. Other plugins may have the same names
  * @param szHandler     Public function(id, iKey). Called only for the keys of the items that are not disabled and for
  *                      S32_KEY_ZERO. Return PLUGIN_HANDLED from it
  * @since 1.2.0
@@ -186,7 +204,7 @@ stock s32_menu_register(const szMenu[], const szHandler[])
  * @param szFormat      Format string
  * @param ...           Format parameters
  *
- * @return              Marked text, up to 63 bytes
+ * @return              Marked text. The text is cut after 61 bytes, the two marks are added to it
  * @since 1.2.0
  */
 stock s32_menu_accent(const szFormat[], any:...)
@@ -203,7 +221,7 @@ stock s32_menu_accent(const szFormat[], any:...)
  * @param szFormat      Format string
  * @param ...           Format parameters
  *
- * @return              Marked text, up to 63 bytes
+ * @return              Marked text. The text is cut after 61 bytes, the two marks are added to it
  * @since 1.2.0
  */
 stock s32_menu_note(const szFormat[], any:...)
@@ -221,7 +239,7 @@ stock s32_menu_note(const szFormat[], any:...)
  * @param szFormat      Format string
  * @param ...           Format parameters
  *
- * @return              Marked text, up to 63 bytes
+ * @return              Marked text. The text is cut after 61 bytes, the two marks are added to it
  * @since 1.2.0
  */
 stock s32_menu_box(const szFormat[], any:...)
@@ -233,7 +251,8 @@ stock s32_menu_box(const szFormat[], any:...)
 }
 
 /**
- * Starts a new menu. After it "%l" in fmt() gives the language of this player.
+ * Starts a new menu. After it "%l" in fmt() gives the language of this player, until s32_print() or another
+ * SetGlobalTransTarget() changes it: print after s32_menu_show().
  *
  * @param id            Player who will see the menu
  * @param szName        Name of the plugin, shown in brackets
@@ -370,6 +389,8 @@ stock s32_menu_gap()
 /**
  * Shows the menu that has been built. It stays open until the player presses a key.
  *
+ * Call it once after every s32_menu_start(): it adds the last items to the text, a second call would add them again.
+ *
  * Do not call it in client_putinserver(): show_menu() of AMX Mod X can crash the server there, seen with a fake client.
  *
  * @param szMenu        Name from s32_menu_register()
@@ -396,6 +417,7 @@ stock s32_menu_show(const szMenu[], const szZeroKey[] = "EXIT")
 	show_menu(g_iS32MenuPlayer, g_iS32MenuKeys, g_szS32Menu, _, szMenu);
 }
 
+// Internal: "8. Back" and "9. More"
 stock s32_menu_turn(const iKey, const szKey[], const bool:bPossible)
 {
 	if (bPossible)
@@ -409,7 +431,7 @@ stock s32_menu_turn(const iKey, const szKey[], const bool:bPossible)
 	}
 }
 
-// Replaces the marks. szColor is the color of the text around them
+// Internal: replaces the marks. szColor is the color of the text around them
 stock s32_menu_text(const szText[], const szColor[], const szAccent[])
 {
 	new szResult[256], szEnd[8];
@@ -428,6 +450,7 @@ stock s32_menu_text(const szText[], const szColor[], const szAccent[])
 	s32_menu_add(szResult);
 }
 
+// Internal
 stock s32_menu_add(const szText[])
 {
 	g_iS32MenuLength += copy(g_szS32Menu[g_iS32MenuLength], charsmax(g_szS32Menu) - g_iS32MenuLength, szText);
@@ -436,7 +459,17 @@ stock s32_menu_add(const szText[])
 // The config of the plugin sets its cvar after the shared settings are read, so the two tags are kept apart
 stock s32_get_tag(szTag[], const iLen)
 {
-	copy(szTag, iLen, g_szS32SharedTag[0] ? g_szS32SharedTag : g_szS32Tag);
+	szTag[0] = EOS;
+
+	if (g_szS32SharedTag[0])
+	{
+		copy(szTag, iLen, g_szS32SharedTag);
+	}
+	else if (g_iS32TagCvar)
+	{
+		// Unlike bind_pcvar_string() and copy(), it does not cut a long tag in the middle of a letter
+		get_pcvar_string(g_iS32TagCvar, szTag, iLen);
+	}
 }
 
 // Plugins built with different versions of this file share the settings file and the localinfo key.
@@ -487,7 +520,7 @@ public s32_ad_task()
 
 	for (new id = 1; id <= MaxClients; id++)
 	{
-		if (is_user_connected(id) && !is_user_bot(id))
+		if (s32_is_reader(id))
 		{
 			client_print(id, print_console, "%s", S32_AD_TEXT);
 		}
@@ -520,9 +553,18 @@ stock s32_read_settings()
 	}
 
 	new iFile = fopen(szPath, "rt");
+	new bool:bFirstLine = true;
 
+	// A line longer than the buffer is cut: fgets() drops the rest, up to 4 KB. Checked on 1.9 and 1.10
 	while (iFile && fgets(iFile, szLine, charsmax(szLine)))
 	{
+		// Notepad may put this mark at the start of the file
+		if (bFirstLine)
+		{
+			bFirstLine = false;
+			replace_string(szLine, charsmax(szLine), "^xEF^xBB^xBF", "");
+		}
+
 		trim(szLine);
 
 		if (!szLine[0] || szLine[0] == ';')
@@ -554,7 +596,6 @@ stock s32_read_settings()
 	g_flS32AdInterval = floatmax(flMinutes, 1.0) * S32_AD_MINUTE;
 }
 
-// Keep the lines shorter than 120 bytes: version 1.0.0 would read the rest of a longer one as a setting
 stock s32_create_settings(const szPath[])
 {
 	new iFile = fopen(szPath, "wt");

@@ -9,6 +9,8 @@
 
 new const RESULTS[] = "test_results.txt";
 new const AD_LOG[] = "ad_test.txt";
+// Alone, because the letters after it could be taken for a part of the last number
+new const NOTEPAD_MARK[] = "^xEF^xBB^xBF";
 
 new g_szSettings[PLATFORM_MAX_PATH];
 
@@ -56,6 +58,27 @@ TestSettings()
 	ReadSettings("console_ad_interval = 0");
 	Check(g_flS32AdInterval == S32_AD_MINUTE, "the interval is at least a minute");
 
+	ReadSettings(fmt("%sconsole_ad = 0^nconsole_ad_interval = 3", NOTEPAD_MARK));
+	Check(!g_bS32Ad && g_flS32AdInterval == 3.0 * S32_AD_MINUTE, "a setting on the first line after the mark of Notepad is read");
+
+	ReadSettings(fmt("%s; console_ad = 0^nconsole_ad_interval = 3", NOTEPAD_MARK));
+	Check(g_bS32Ad && g_flS32AdInterval == 3.0 * S32_AD_MINUTE, "a comment after the mark of Notepad stays a comment");
+
+	ReadSettings(fmt("%schat_tag = Мой сервер", NOTEPAD_MARK));
+	Check(IsTag("Мой сервер"), "the shared tag after the mark of Notepad is read");
+
+	// The buffer of the line has 127 letters: the setting stands right behind them
+	new szLong[256] = ";";
+
+	while (strlen(szLong) < 127)
+	{
+		add(szLong, charsmax(szLong), "-");
+	}
+
+	add(szLong, charsmax(szLong), "console_ad = 0^nconsole_ad_interval = 3");
+	ReadSettings(szLong);
+	Check(g_bS32Ad && g_flS32AdInterval == 3.0 * S32_AD_MINUTE, "the rest of a long line is not read as a setting, the next line is");
+
 	// The other plugins read this file, one of them is built with version 1.0.0
 	ReadSettings("console_ad_interval = 1^nchat_tag = My Server");
 
@@ -68,7 +91,7 @@ TestNoTag()
 {
 	new iCvars = get_plugins_cvarsnum();
 	s32_init();
-	Check(get_plugins_cvarsnum() == iCvars && !g_szS32Tag[0], "without parameters no tag cvar is created");
+	Check(get_plugins_cvarsnum() == iCvars && IsOwnTag(""), "without parameters no tag cvar is created");
 	Check(bool:task_exists(S32_AD_TASK), "without parameters the ad is started");
 	remove_task(S32_AD_TASK);
 }
@@ -78,10 +101,10 @@ TestTag()
 	new szTag[32];
 	s32_init("s32test_tag", "Default Tag");
 	get_cvar_string("s32test_tag", szTag, charsmax(szTag));
-	Check(equal(szTag, "Default Tag") && equal(g_szS32Tag, "Default Tag"), "the tag cvar has the default value");
+	Check(equal(szTag, "Default Tag") && IsOwnTag("Default Tag"), "the tag cvar has the default value");
 
 	set_cvar_string("s32test_tag", "Other");
-	Check(bool:equal(g_szS32Tag, "Other"), "a new value of the tag is used at once");
+	Check(IsOwnTag("Other"), "a new value of the tag is used at once");
 	Check(IsTag("My Server"), "the shared tag is used instead of the tag of the plugin");
 
 	ReadSettings("console_ad_interval = 1^nchat_tag =");
@@ -96,9 +119,37 @@ TestTag()
 	ReadSettings("chat_tag = 1234567890123456789012345678901234567890");
 	Check(IsTag("1234567890123456789012345678901"), "a long shared tag is cut");
 
+	TestLongTag("Сервер у Михалыча", "Сервер у Михалыч", "32 bytes");
+	TestLongTag("1 Сервер Михалыча", "1 Сервер Михалыча", "31 bytes");
+	TestLongTag("Сервер Михалыча 24/7, заходите все, кто хочет играть", "Сервер Михалыча 2", "90 bytes");
+	TestLongTag("服务器服务器服务器服务器", "服务器服务器服务器服", "letters of three bytes");
+	TestLongTag("1234567890123456789012345678901234567890", "1234567890123456789012345678901", "40 bytes without other letters");
+
 	set_cvar_string("s32test_tag", "");
 	ReadSettings("console_ad_interval = 1^nchat_tag = My Server");
 	Check(IsTag("My Server"), "the shared tag is used when the plugin has none");
+}
+
+// A letter must not be cut in the middle, whichever setting the tag comes from
+TestLongTag(const szTag[], const szExpected[], const szName[])
+{
+	ReadSettings("console_ad_interval = 1");
+	set_cvar_string("s32test_tag", szTag);
+	Check(IsTag(szExpected), "the tag of the plugin: %s", szName);
+
+	ReadSettings(fmt("chat_tag = %s", szTag));
+	Check(IsTag(szExpected), "the shared tag: %s", szName);
+}
+
+// The tag from the cvar of the plugin, as if there were no shared one
+bool:IsOwnTag(const szExpected[])
+{
+	new szShared[32];
+	copy(szShared, charsmax(szShared), g_szS32SharedTag);
+	g_szS32SharedTag[0] = EOS;
+	new bool:bSame = IsTag(szExpected);
+	copy(g_szS32SharedTag, charsmax(g_szS32SharedTag), szShared);
+	return bSame;
 }
 
 bool:IsTag(const szExpected[])
@@ -175,6 +226,7 @@ TestMenu(const id)
 	CheckMenu("\r[\yPlugin\r]\w Да^n^n\r1.\w Нет^n^n\r0.\w Назад", "Back and the language of the player");
 
 	TestPages(id);
+	TestMarks();
 
 	s32_menu_start(id, "Plugin", "Many");
 
@@ -219,6 +271,15 @@ TestPages(const id)
 	s32_menu_item("1");
 	s32_menu_show("Slot32 Test");
 	CheckMenu("\r[\yPlugin\r]\w Pages^n^n\r1.\w 1^n^n\r0.\w Exit", "one page looks like a menu without pages");
+}
+
+TestMarks()
+{
+	new const LONG[] = "1234567890123456789012345678901234567890123456789012345678901234567890";
+	new szText[64];
+	formatex(szText, charsmax(szText), "%.61s", LONG);
+
+	Check(bool:equal(s32_menu_accent(LONG), fmt("%s%s%s", S32_MARK_ACCENT, szText, S32_MARK_ACCENT_END)), "menu: a marked text has up to 61 bytes and both marks");
 }
 
 CheckMenu(const szExpected[], const szName[])

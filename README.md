@@ -31,9 +31,12 @@ Needs AMX Mod X 1.9 or newer, no modules. Every function is described in [slot32
 | `s32_has_access` | Checks a player against the flags of an `_access` cvar, empty or `0` for everyone |
 | `s32_menu_register`, `s32_menu_start`, `s32_menu_column`, `s32_menu_pages`, `s32_menu_info`, `s32_menu_item`, `s32_menu_gap`, `s32_menu_show` | A menu in the common look: the plugin gives the texts, the colors, brackets and numbers are added |
 | `s32_menu_accent`, `s32_menu_note`, `s32_menu_box` | Mark a part of a text in a menu: important, in round or in square brackets |
+| `S32_ITEM_NORMAL`, `S32_ITEM_CHOSEN`, `S32_ITEM_DANGER`, `S32_ITEM_DISABLED` | State of an item for `s32_menu_item` |
+| `S32_KEY_ZERO`, `S32_KEY_PREVIOUS`, `S32_KEY_NEXT` | Keys `0`, `8. Back` and `9. More` in the handler of a menu. The first item is 0 |
+| `S32_PAGE_ITEMS` | Items on one page of a menu with pages |
 | `S32_VERSION` | Version of the file, `10203` is 1.2.3 |
 
-Everything else in the file is internal.
+Everything else in the file is internal and may change, including `s32_menu_text`, `s32_menu_add` and `s32_menu_turn`.
 
 ```pawn
 #include <amxmodx>
