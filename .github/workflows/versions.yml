@@ -33,3 +33,4 @@ jobs:
         run: |
           python3 ci/list_versions.py versions.json
           gh release upload dev versions.json --clobber
+# Trial line
