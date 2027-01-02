@@ -2,6 +2,14 @@
 
 Versions follow [semantic versioning](https://semver.org).
 
+## Unreleased
+
+To use it, a plugin calls `s32_register_dictionary` for its own language file instead of `register_dictionary`.
+
+### Added
+
+- `s32_register_dictionary`: server owners can have texts and languages of their own in `data/lang/<plugin>_custom.txt`, which updates do not touch. Every line is checked: a wrong one is skipped and named in the log.
+
 ## 1.4.1 - 2027-01-02
 
 Plugins only have to be built again.

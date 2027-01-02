@@ -20,6 +20,26 @@ The plugins create `addons/amxmodx/configs/slot32.ini` on the first start. It ap
 
 An existing file is never changed. To get a setting added by a newer version, add its line by hand or delete the file.
 
+### Own texts and languages
+
+An update replaces the language file of a plugin, for example `addons/amxmodx/data/lang/killfade.txt`. Write your own texts to a new file next to it, with `_custom` in the name: `killfade_custom.txt`. Updates never change this file, and the plugins do not create it.
+
+```ini
+[en]
+KFD_MENU_TITLE = Screen color after a kill
+
+[uk]
+KFD_MENU_TITLE = Колір екрана після вбивства
+```
+
+- Your text is used instead of the official one. What your file does not have comes from the official file, so copy only the lines you want to change. After an update compare the two files if you want to translate new lines.
+- A language is two letters in square brackets. You can add one that the plugin does not have.
+- Keep `%s`, `%d` and the like, in the same order as in the official text. A percent sign is written `%%`.
+- Save the file as UTF-8. Lines that start with `;` are comments.
+- Changes take effect after a map change. With AMX Mod X 1.9 a language or a key that only your file had disappears after a restart of the server.
+
+A line with a mistake is skipped and named in the log of AMX Mod X, the official text stays.
+
 ## For developers
 
 Needs AMX Mod X 1.9 or newer, no modules. Every function is described in [slot32.inc](addons/amxmodx/scripting/include/slot32.inc).
@@ -29,6 +49,7 @@ Needs AMX Mod X 1.9 or newer, no modules. Every function is described in [slot32
 | `s32_init` | Call once in `plugin_init`. Creates the cvar with the tag and starts the shared console line. Without parameters there is no such cvar, for plugins that print nothing to the chat |
 | `s32_print` | Prints a chat message in the common style, in the language of each player |
 | `s32_has_access` | Checks a player against the flags of an `_access` cvar, empty or `0` for everyone |
+| `s32_register_dictionary` | Call in `plugin_init` instead of `register_dictionary` for the language file of the plugin. Also reads the own texts of the server owner from `<plugin>_custom.txt`, since 1.5.0 |
 | `s32_menu_register`, `s32_menu_start`, `s32_menu_column`, `s32_menu_pages`, `s32_menu_info`, `s32_menu_item`, `s32_menu_gap`, `s32_menu_show` | A menu in the common look: the plugin gives the texts, the colors, brackets and numbers are added |
 | `s32_menu_accent`, `s32_menu_note`, `s32_menu_box` | Mark a part of a text in a menu: important, in round or in square brackets |
 | `S32_ITEM_NORMAL`, `S32_ITEM_CHOSEN`, `S32_ITEM_DANGER`, `S32_ITEM_DISABLED` | State of an item for `s32_menu_item` |

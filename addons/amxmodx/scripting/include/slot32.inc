@@ -7,7 +7,7 @@
 // Requires AMX Mod X 1.9 or newer.
 //
 // For plugins:
-// - S32_VERSION, s32_init(), s32_print(), s32_has_access();
+// - S32_VERSION, s32_init(), s32_print(), s32_has_access(), s32_register_dictionary();
 // - s32_menu_register(), s32_menu_start(), s32_menu_column(), s32_menu_pages(), s32_menu_info(), s32_menu_item(),
 //   s32_menu_gap(), s32_menu_show(), s32_menu_accent(), s32_menu_note(), s32_menu_box();
 // - S32_ITEM_NORMAL, S32_ITEM_CHOSEN, S32_ITEM_DANGER, S32_ITEM_DISABLED;
@@ -124,6 +124,50 @@ stock bool:s32_has_access(const id, const szFlags[])
 	}
 
 	return (get_user_flags(id) & read_flags(szFlags)) != 0;
+}
+
+/**
+ * Registers the language file of a plugin and the own file of the server owner next to it: for "killfade.txt" this is
+ * "killfade_custom.txt". Call it in plugin_init() instead of register_dictionary(). "common.txt" and other files of
+ * AMX Mod X are registered as usual.
+ *
+ * The own file is optional, the plugins never create or change it, and an update does not replace it. It has the same
+ * format. Its texts are used instead of the official ones, what it does not have comes from the official file. It may
+ * have other languages and keys too. Lines that start with ";" are comments.
+ *
+ * A wrong line is skipped and named in the log, the official text stays. A text needs the same %s and %d in the same
+ * order as the English one, a key that the official file does not have can have none.
+ *
+ * @param szFile        Name of the official file, "<plugin>.txt"
+ * @since 1.5.0
+ */
+stock s32_register_dictionary(const szFile[])
+{
+	new szOwn[64], szPath[PLATFORM_MAX_PATH], szOwnPath[PLATFORM_MAX_PATH];
+	copy(szOwn, charsmax(szOwn), szFile);
+	replace_string(szOwn, charsmax(szOwn), ".txt", "_custom.txt");
+	s32_lang_path(szFile, szPath, charsmax(szPath));
+	s32_lang_path(szOwn, szOwnPath, charsmax(szOwnPath));
+
+	// -1: the file has not changed since an earlier map. AMX Mod X 1.9 keeps all texts until the server is restarted, so
+	// the official ones are added again: the owner may have removed a line from the own file since then
+	new bool:bKept = register_dictionary(szFile) == -1;
+	new bool:bOwn = bool:file_exists(szOwnPath);
+
+	if (!bKept && !bOwn)
+	{
+		return;
+	}
+
+	new Trie:tPlaces = TrieCreate();
+	s32_read_dictionary(szFile, szPath, tPlaces, false, bKept);
+
+	if (bOwn)
+	{
+		s32_read_dictionary(szOwn, szOwnPath, tPlaces, true, true);
+	}
+
+	TrieDestroy(tPlaces);
 }
 
 /**
@@ -470,6 +514,259 @@ stock s32_get_tag(szTag[], const iLen)
 		// Unlike bind_pcvar_string() and copy(), it does not cut a long tag in the middle of a letter
 		get_pcvar_string(g_iS32TagCvar, szTag, iLen);
 	}
+}
+
+// The longest line of the chat without the longest tag. A longer text works, but players may not see the end
+#define S32_LANG_LONG 149
+
+stock s32_lang_path(const szFile[], szPath[], const iLen)
+{
+	get_localinfo("amxx_datadir", szPath, iLen);
+	add(szPath, iLen, "/lang/");
+	add(szPath, iLen, szFile);
+}
+
+// The own file is not given to register_dictionary(): on AMX Mod X 1.9 it would skip an own file that has not changed
+// after an update of the official one, and it checks nothing. "50%active" in a text stops the server, %a is a pointer.
+// The official file is read for the %s and %d of its English texts, and added if bAdd is true
+stock s32_read_dictionary(const szFile[], const szPath[], const Trie:tPlaces, const bool:bOwn, const bool:bAdd)
+{
+	static szLine[640], szText[512];
+	new szKey[64], szLang[3], szPlaces[32], szExpected[32];
+	new iFile = fopen(szPath, "rt");
+	new bool:bSkipped;
+
+	// A line longer than the buffer is cut, fgets() drops the rest
+	for (new iLine = 1; iFile && fgets(iFile, szLine, charsmax(szLine)); iLine++)
+	{
+		if (iLine == 1)
+		{
+			replace_string(szLine, charsmax(szLine), "^xEF^xBB^xBF", "");
+		}
+
+		if (!s32_is_utf8(szLine))
+		{
+			if (bOwn)
+			{
+				log_amx("%s: line %d is not in UTF-8, it and the lines after it are not used. Save the file as UTF-8", szFile, iLine);
+			}
+
+			break;
+		}
+
+		new bool:bCut = strlen(szLine) == charsmax(szLine);
+		trim(szLine);
+
+		if (!szLine[0] || szLine[0] == ';' || equal(szLine, "//", 2))
+		{
+			continue;
+		}
+
+		if (szLine[0] == '[')
+		{
+			bSkipped = !isalpha(szLine[1]) || !isalpha(szLine[2]) || szLine[3] != ']';
+			formatex(szLang, charsmax(szLang), "%c%c", char_to_lower(szLine[1]), char_to_lower(szLine[2]));
+
+			if (bSkipped && bOwn)
+			{
+				log_amx("%s: line %d is not a language, its texts are not used. A language has two letters, for example [en]", szFile, iLine);
+			}
+
+			continue;
+		}
+
+		if (!szLang[0] && !bSkipped)
+		{
+			bSkipped = true;
+
+			if (bOwn)
+			{
+				log_amx("%s: line %d has no language above it and is not used. Write one first, for example [en]", szFile, iLine);
+			}
+		}
+
+		if (bSkipped)
+		{
+			continue;
+		}
+
+		if (strtok2(szLine, szKey, charsmax(szKey), szText, charsmax(szText), '=', TRIM_FULL) < 1)
+		{
+			if (bOwn)
+			{
+				log_amx("%s: line %d is not used, it has to be: KEY = text", szFile, iLine);
+			}
+
+			continue;
+		}
+
+		if (bCut || strlen(szText) == charsmax(szText))
+		{
+			if (bOwn)
+			{
+				log_amx("%s: line %d is not used, the text of %s is longer than %d bytes", szFile, iLine, szKey, charsmax(szText) - 1);
+			}
+
+			continue;
+		}
+
+		s32_get_places(szText, szPlaces, charsmax(szPlaces));
+
+		if (!bOwn && equal(szLang, "en"))
+		{
+			TrieSetString(tPlaces, szKey, szPlaces);
+		}
+
+		if (bOwn)
+		{
+			szExpected[0] = EOS;
+			new bool:bOfficial = TrieGetString(tPlaces, szKey, szExpected, charsmax(szExpected));
+
+			if (!equal(szPlaces, szExpected))
+			{
+				if (!bOfficial)
+				{
+					log_amx("%s: line %d is not used, %s is not an official key and has to be without %s. Write a percent sign as %%%%", szFile, iLine, szKey, szPlaces);
+				}
+				else if (szExpected[0])
+				{
+					log_amx("%s: line %d is not used, %s needs %s in this order. Write a percent sign as %%%%", szFile, iLine, szKey, szExpected);
+				}
+				else
+				{
+					log_amx("%s: line %d is not used, %s has to be without %s. Write a percent sign as %%%%", szFile, iLine, szKey, szPlaces);
+				}
+
+				continue;
+			}
+
+			if (strlen(szText) > S32_LANG_LONG)
+			{
+				log_amx("%s: line %d is used, but the text of %s has %d bytes. Players may not see the end after %d", szFile, iLine, szKey, strlen(szText), S32_LANG_LONG);
+			}
+		}
+
+		if (bAdd)
+		{
+			s32_convert_text(szText);
+			AddTranslation(szLang, CreateLangKey(szKey), szText);
+		}
+	}
+
+	if (iFile)
+	{
+		fclose(iFile);
+	}
+}
+
+// "%s has %02d%%" gives "%s %d"
+stock s32_get_places(const szText[], szPlaces[], const iLen)
+{
+	new iWritten;
+	szPlaces[0] = EOS;
+
+	for (new i = 0; szText[i]; i++)
+	{
+		if (szText[i] != '%')
+		{
+			continue;
+		}
+
+		do
+		{
+			i++;
+		}
+		while (szText[i] == '-' || szText[i] == '.' || isdigit(szText[i]));
+
+		// AMX Mod X prints a single percent sign at the end as it is
+		if (!szText[i])
+		{
+			return;
+		}
+
+		if (szText[i] == '%')
+		{
+			continue;
+		}
+
+		// No letter after it: a percent sign that is not doubled, AMX Mod X would not print it
+		iWritten += formatex(szPlaces[iWritten], iLen - iWritten, isalpha(szText[i]) ? "%s%%%c" : "%s%%", iWritten ? " " : "", szText[i]);
+	}
+}
+
+// What register_dictionary() does with a text: no quotes around it, ^n, ^t and the colors
+stock s32_convert_text(szText[])
+{
+	new iLast = strlen(szText) - 1, iRead, iWritten;
+
+	if (iLast > 0 && szText[0] == '"' && szText[iLast] == '"')
+	{
+		szText[iLast] = EOS;
+		iRead = 1;
+	}
+
+	while (szText[iRead])
+	{
+		new iLetter = szText[iRead++];
+
+		if (iLetter == '^^')
+		{
+			switch (szText[iRead])
+			{
+				case 'n': iLetter = '^n';
+				case 't': iLetter = '^t';
+				case '1' .. '4': iLetter = szText[iRead] - '0';
+			}
+
+			if (iLetter != '^^')
+			{
+				iRead++;
+			}
+		}
+
+		szText[iWritten++] = iLetter;
+	}
+
+	szText[iWritten] = EOS;
+}
+
+stock bool:s32_is_utf8(const szText[])
+{
+	new iMore;
+
+	for (new i = 0; szText[i]; i++)
+	{
+		new iByte = szText[i] & 0xFF;
+
+		if (iMore)
+		{
+			if ((iByte & 0xC0) != 0x80)
+			{
+				return false;
+			}
+
+			iMore--;
+		}
+		else if (iByte >= 0xF0)
+		{
+			iMore = 3;
+		}
+		else if (iByte >= 0xE0)
+		{
+			iMore = 2;
+		}
+		else if (iByte >= 0xC0)
+		{
+			iMore = 1;
+		}
+		else if (iByte >= 0x80)
+		{
+			return false;
+		}
+	}
+
+	// A long line may be cut in the middle of a letter
+	return true;
 }
 
 // Plugins built with different versions of this file share the settings file and the localinfo key.
