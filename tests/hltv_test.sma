@@ -171,6 +171,8 @@ public Finish()
 {
 	Check(g_iTest == sizeof(KEY_TESTS), "key: all menus were answered (%d of %d)", g_iTest, sizeof(KEY_TESTS));
 	Check(!g_bConfirmed, "key: the second handler never runs");
+	// The client has been here for 11 seconds, longer than the 5 seconds between the checks of its map
+	Check(g_iPlayer && is_user_hltv(g_iPlayer), "hltv: the server has not dropped the test client");
 	Check(g_bChat && g_bColor && g_bConsole, "hltv: the test client receives chat and console messages (%d %d %d)", g_bChat, g_bColor, g_bConsole);
 	Check(!g_bWrongChat, "hltv: s32_print() sends nothing");
 	Check(!g_bWrongConsole, "hltv: no link in the console");
