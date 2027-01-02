@@ -184,3 +184,4 @@ Check(const bool:bPassed, const szName[], any:...)
 	vformat(szText, charsmax(szText), szName, 3);
 	write_file(RESULTS, fmt("%s %s", bPassed ? "PASS" : "FAIL", szText));
 }
+// Trial line
