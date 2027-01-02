@@ -1,7 +1,8 @@
 // An HLTV proxy made of a UDP socket. Unlike a bot it is a real client for the engine: its commands go through the hooks
 // of AMX Mod X, and it receives messages. Only what the tests need: nothing is sent reliably, the signon data is not read.
 //
-// The protocol is taken from ReHLDS: net_chan.cpp, COM_Munge2() in common.cpp, SV_ConnectClient() and SV_Spawn_f()
+// The protocol is taken from ReHLDS: net_chan.cpp, COM_Munge2() in common.cpp, SV_ConnectClient(), SV_Spawn_f() and
+// SV_CheckMapDifferences()
 
 #include <amxmodx>
 #include <sockets>
@@ -13,6 +14,9 @@ const CLC_STRINGCMD = 3;
 const PACKET_HEADER = 8;
 const PACKET_RELIABLE = 1 << 31;
 const PACKET_FRAGMENT = 1 << 30;
+
+// The first map of a server has this number
+const MAP_NUMBER = 1;
 
 new g_iSocket = -1;
 new g_iSequence = 1;
@@ -126,9 +130,14 @@ HltvAnswer()
 	}
 	else if (g_iPacket[4] == 'B')
 	{
+		// Every 5 seconds the server drops the clients with a wrong checksum of the map, and the reason it gives is
+		// "Reliable channel overflowed". It decodes the checksum first, so a plain 0 is a wrong one. Only a 0 after the
+		// decoding means that the client did not tell its checksum
+		new iChecksum[4];
+		Munge(iChecksum, sizeof(iChecksum), (-1 - MAP_NUMBER) & 0xFF, true);
+
 		HltvCommand("new");
-		// The first map of a server has the number 1
-		HltvCommand("spawn 1 0");
+		HltvCommand(fmt("spawn %d %d", MAP_NUMBER, GetInt(iChecksum, 0)));
 	}
 }
 
