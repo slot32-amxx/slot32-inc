@@ -2,7 +2,7 @@
 
 Versions follow [semantic versioning](https://semver.org).
 
-## Unreleased
+## 1.5.0 - 2027-01-02
 
 To use it, a plugin calls `s32_register_dictionary` for its own language file instead of `register_dictionary`.
 
