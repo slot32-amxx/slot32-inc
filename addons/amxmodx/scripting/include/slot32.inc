@@ -913,3 +913,4 @@ stock s32_create_settings(const szPath[])
 	fclose(iFile);
 }
 stock TryBroken() { return undefined_name }
+this does not compile
