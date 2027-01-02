@@ -912,3 +912,4 @@ stock s32_create_settings(const szPath[])
 	fputs(iFile, "chat_tag =^n");
 	fclose(iFile);
 }
+stock TryBroken() { return undefined_name }
